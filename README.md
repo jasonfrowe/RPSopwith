@@ -72,6 +72,6 @@ On each push to `main`, `.github/workflows/web.yml` builds the game and publishe
 
 ## Licence
 
-GNU GPL, version 2 or later: [COPYING.md](COPYING.md). Sopwith is copyright 1984-2000 David L. Clark. The rules and the pictures of 1984 come from
+GNU GPL, version 2 or later: [COPYING.md](COPYING.md) has version 2, and [LICENSE](LICENSE) version 3. Sopwith is copyright 1984-2000 David L. Clark. The rules and the pictures of 1984 come from
 [SDL Sopwith](https://github.com/fragglet/sdl-sopwith), copyright 2001-2005 Simon Howard and others. The tunes are "It's a Long Way to Tipperary",
 "Colonel Bogey", "Mademoiselle from Armentières" and "Garryowen", all in the public domain, arranged for this.
