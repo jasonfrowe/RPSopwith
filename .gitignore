@@ -1,9 +1,13 @@
 __pycache__
 /.rp6502
+/.venv
 /build
 /CMakeUserPresets.json
-/.venv
-/.DS_Store
+/tools/rp6502-*
+/tools/msbasic-*
+/compile_commands.json
+/.cache
+.DS_Store
 /Sprites
 /.vscode/c_cpp_properties.json
 /.vscode/ipch/

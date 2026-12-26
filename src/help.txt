@@ -1,22 +1,19 @@
-RPSopwith for Picocomputer RP6502.
+SOPWITH for the Picocomputer 6502
+After David L. Clark's game of 1984. GNU GPL, version 2 or later.
 
-Keyboard defaults:
-- X: accelerate
-- Z: decelerate
-- Slash (/): pull up
-- Comma (,): pull down
-- Period (.): flip plane
-- Space: fire gun
-- B: drop bomb
-- H: return/request home landing
-- Enter: start or reset after crash
+Destroy every enemy target (the red ones) and fly home. You have 5 planes.
+Take off: hold X, then pull up with comma.
 
-Gamepad defaults:
-- Left stick or D-pad up/down: pull up/down
-- Left stick or D-pad left/right: accelerate/decelerate
-- Y: flip plane
-- X: fire gun
-- A: drop bomb
-- Select/Back: return/request home landing
-- Start: start or reset after crash
-- If JOYSTICK_SH.DAT is present, it overrides these built-in defaults.
+              KEYBOARD                 GAMEPAD
+Climb         comma, or stick back     back
+Dive          slash, or stick forward  forward
+Throttle      X more, Z less           right more, left less
+Flip over     period                   Y
+Guns          space                    X, right shoulder
+Bombs         B                        A, left shoulder
+Fly home      H                        B or Select
+Pause         P                        Start
+1984 or new   G                        (on the menus)
+
+Arrow keys are the stick: down is back. STICK UP on the menu says
+what forward does: DIVES, as in a real plane, or CLIMBS.

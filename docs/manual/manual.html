@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sopwith: Pilot's Manual (Picocomputer RP6502)</title>
+<!-- A 12-page 5 x 7 inch booklet. tools/make_manual.py makes its pictures and the PDF. -->
+<style>
+:root {
+  --page-w: 5in; --page-h: 7in; --base: 8.7pt; --pad: 0.34in 0.36in 0.38in;
+  --ink: #221a12; --paper: #f5eedc; --muted: #6d6250;
+  --scope: #211a15; --phos: #59663c; --glow: #ecd08c; --cyan: #5c7f96;
+  --gold: #c0913c; --red: #a04a34; --deep: #4a3420;
+}
+@page { size: 5in 7in; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #555; }
+body { font-family: "Iowan Old Style", Palatino, Georgia, serif; font-size: var(--base); line-height: 1.31; color: var(--ink); }
+.page {
+  width: var(--page-w); height: var(--page-h); padding: var(--pad);
+  background: var(--paper); position: relative; overflow: hidden;
+  page-break-after: always; break-after: page; margin: 0 auto;
+}
+@media screen { .page { margin: 0.25in auto; box-shadow: 0 2px 14px rgba(0,0,0,.45); } }
+.folio {
+  position: absolute; bottom: 0.15in; left: 0; right: 0; text-align: center;
+  font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif; font-size: 0.8em;
+  color: var(--muted); letter-spacing: .1em;
+}
+
+h1, h2, h3 { font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 0; }
+h2 { font-size: 1.44em; line-height: 1.1; margin-bottom: 0.14em; color: var(--deep); }
+h2 + .stripes { margin-bottom: 0.7em; }
+h3 { font-size: 0.98em; margin: 0.72em 0 0.22em; letter-spacing: .07em; color: var(--deep); }
+.stripes { height: 0.46em; display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 0.09em; width: 100%; }
+.stripes i { display: block; }
+.stripes i:nth-child(1) { background: var(--phos); }
+.stripes i:nth-child(2) { background: var(--cyan); }
+.stripes i:nth-child(3) { background: var(--gold); }
+
+p { margin: 0 0 0.48em; }
+ul, ol { margin: 0 0 0.50em; padding-left: 1.15em; }
+li { margin-bottom: 0.20em; }
+b, strong { font-weight: 700; }
+code { font-family: Menlo, Consolas, monospace; font-size: 0.88em; background: #e8dec4; padding: 0.05em 0.25em; border-radius: 0.18em; }
+
+.shot { display: block; width: 100%; image-rendering: pixelated; border: 0.08em solid #3a2a1c; border-radius: 0.12em; background: #000; }
+.shot.sm { width: 80%; margin: 0 auto; }
+.cap { font-size: 0.79em; color: var(--muted); margin: 0.20em 0 0.54em; text-align: center; }
+.note { border-left: 0.3em solid var(--gold); padding: 0.32em 0.56em; background: #efe3c0; margin: 0.45em 0; font-size: 0.93em; }
+.warn { border-left: 0.3em solid var(--red); padding: 0.32em 0.56em; background: #f0d9c8; margin: 0.45em 0; font-size: 0.93em; }
+.tip { border-left: 0.3em solid var(--phos); padding: 0.32em 0.56em; background: #e2e5cb; margin: 0.45em 0; font-size: 0.93em; }
+
+table { border-collapse: collapse; width: 100%; margin: 0.22em 0 0.52em; font-size: 0.91em; }
+td, th { padding: 0.18em 0.26em; vertical-align: middle; text-align: left; border-bottom: 0.06em solid #d8ccae; }
+th { font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif; text-transform: uppercase; font-size: 0.79em; letter-spacing: .07em; color: var(--muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; align-items: start; }
+
+/* Cover */
+.cover { background: var(--scope); color: #fff; padding: 0; }
+.cover .band {
+  background: #000; color: #ecd08c; font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif;
+  font-weight: 700; text-transform: uppercase; letter-spacing: .22em; font-size: 0.86em;
+  padding: 0.62em 0 0.52em; text-align: center;
+}
+.cover .band + .stripes { height: 0.62em; gap: 0; }
+.cover .tagline {
+  text-align: center; font-size: 0.88em; color: #d9cdb0; margin: 0.45em 0.45in 2.4em;
+  font-style: italic;
+}
+.cover .art { display: block; width: 100%; image-rendering: pixelated; border-top: 2px solid #a4824c; border-bottom: 2px solid #a4824c; }
+.cover .foot {
+  position: absolute; bottom: 0; left: 0; right: 0; background: #000; text-align: center;
+  padding: 0.6em 0 0.65em; font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif;
+  font-size: 0.78em; letter-spacing: .12em; text-transform: uppercase; color: #d9cdb0;
+}
+.cover .foot b { color: var(--gold); }
+
+/* TOC */
+.toc { list-style: none; padding: 0; margin: 0.2em 0 0; }
+.toc li { display: flex; align-items: baseline; margin-bottom: 0.36em; font-size: 0.96em; }
+.toc li span:first-child { font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.toc li .dots { flex: 1; border-bottom: 0.1em dotted #a89a7c; margin: 0 0.4em; transform: translateY(-0.22em); }
+
+/* Controls */
+.keys { display: grid; grid-template-columns: 8.2em 1fr; gap: 0.32em 0.55em; align-items: center; margin: 0.35em 0 0.55em; }
+.key {
+  background: var(--deep); color: #fff; font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif;
+  font-weight: 700; text-transform: uppercase; font-size: 0.74em; letter-spacing: .04em;
+  text-align: center; padding: 0.30em 0.25em; border-radius: 0.28em;
+}
+.key.a { background: #238a49; }
+.key.b { background: var(--red); }
+.key.c { background: #1f5fc0; }
+.key.st { background: #444e4a; }
+
+/* HUD callouts */
+.hud { position: relative; margin: 0.28em 0 1.45em; }
+.hud img { width: 100%; display: block; image-rendering: pixelated; border: 0.08em solid #3a2a1c; }
+.hud .tag {
+  position: absolute; top: 100%; transform: translateX(-50%); margin-top: 0.14em;
+  width: 1.36em; height: 1.36em; border-radius: 50%; background: var(--gold); color: #000;
+  font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif; font-weight: 700; font-size: 0.80em;
+  text-align: center; line-height: 1.36em; border: 0.08em solid #222;
+}
+.hud .tag.top { background: var(--cyan); color: #fff; }
+.legend { display: grid; grid-template-columns: 1.55em 1fr; gap: 0.20em 0.38em; font-size: 0.89em; }
+.legend .n {
+  width: 1.36em; height: 1.36em; border-radius: 50%; background: var(--gold); color: #000;
+  font-family: Rockwell, "Rockwell Nova", "Roboto Slab", serif; font-weight: 700; font-size: 0.80em;
+  text-align: center; line-height: 1.36em; border: 0.08em solid #222;
+}
+.legend .n.top { background: var(--cyan); color: #fff; }
+
+/* Sprite Dossiers */
+.foe { display: grid; grid-template-columns: 4.9em 1fr; gap: 0.55em; align-items: center; padding: 0.36em 0; border-bottom: 0.06em solid #d8ccae; }
+.foe:last-of-type { border-bottom: 0; }
+.foe .pic {
+  background: #a9b9bd; border-radius: 0.26em; height: 3.1em;
+  display: flex; align-items: center; justify-content: center; padding: 0.3em;
+  border: 0.06em solid #6b5a42;
+}
+.foe .pic img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.foe h3 { margin: 0 0 0.08em; font-size: 0.93em; }
+.foe p { margin: 0; font-size: 0.89em; line-height: 1.25; }
+
+/* Ruled notes */
+.lines { margin-top: 0.45em; }
+.lines div { border-bottom: 0.06em solid #cdbf9e; height: 1.72em; }
+
+/* Back Cover */
+.back { background: var(--scope); color: #f0e8d2; }
+.back h2 { color: var(--glow); }
+.back .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.44em; margin: 0.52em 0 0.72em; }
+.back .grid4 img { width: 100%; image-rendering: pixelated; display: block; border: 0.08em solid #000; }
+.back p { color: #d9cdb0; }
+.back li { color: #e6dcc2; }
+.back .small { font-size: 0.79em; color: #a09376; margin-top: 0.95em; }
+
+.cover .logo { display: block; width: 88%; margin: 4.4em auto 2.4em; image-rendering: pixelated; }
+.back .logo { display: block; width: 50%; margin: 0 auto 0.6em; image-rendering: pixelated; }
+.track { display: grid; grid-template-columns: 2.15in 1fr; gap: 0.7em; padding: 0.45em 0; border-bottom: 0.06em solid #d8ccae; align-items: center; }
+.track:last-of-type { border-bottom: 0; }
+.track img { width: 100%; image-rendering: pixelated; border: 0.08em solid #3a2a1c; }
+.track h3 { margin: 0 0 0.15em; } .track p { margin: 0 0 0.25em; font-size: 0.92em; }
+.track .facts { font-size: 0.8em; color: var(--muted); }
+.shot { max-width: 100%; }
+.foe .pic img { height: 2.3em; width: auto; }
+td.r, th.r { text-align: right; padding-right: 1.4em; }
+.shot.xs { width: 62%; margin: 0 auto; }
+.log td { height: 1.9em; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+<div class="band">For the Picocomputer RP6502</div><div class="stripes"><i></i><i></i><i></i></div>
+<img class="logo" src="img/logo.png" alt="Sopwith">
+<div class="tagline">One Camel, five bombs, and a war to win before the fuel runs out.</div>
+<img class="art" src="img/dusk.png" alt="A dogfight at dusk">
+<div class="foot"><b>Pilot's Manual</b> &middot; One player</div>
+</section>
+
+<!-- 2 -->
+<section class="page">
+<h2>Welcome to the Squadron</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p>Your orders are simple. Beyond the runway, to the left and to the right, stand the enemy's factories, hangars, tanks and oil. Take your Camel up, knock all of them down, and be careful with the ox.</p>
+<img class="shot xs" src="img/bombed.png" alt="A bomb hits a factory"><div class="cap">A factory, and what a bomb does to it.</div>
+<h3>Where it comes from</h3>
+<p><b>Sopwith</b> was written by David L. Clark in 1984 for the IBM PC, and was for many people the first game they saw on one. This version keeps the rules of 1984: how the plane flies, stalls and falls, how bombs drop, and how the enemy thinks. The picture, the music and the sound are new. The pictures of 1984 are here too: see page 11.</p>
+<h3>In this manual</h3>
+<ul class="toc"><li><span>Starting, and controls</span><span class="dots"></span><span>3</span></li><li><span>The instruments</span><span class="dots"></span><span>5</span></li><li><span>Flying</span><span class="dots"></span><span>6</span></li><li><span>Guns, bombs and home</span><span class="dots"></span><span>7</span></li><li><span>What stands below</span><span class="dots"></span><span>8</span></li><li><span>The enemy</span><span class="dots"></span><span>9</span></li><li><span>Missions and scores</span><span class="dots"></span><span>10</span></li><li><span>1984, and the band</span><span class="dots"></span><span>11</span></li></ul>
+<div class="folio">2</div>
+</section>
+
+<!-- 3 -->
+<section class="page">
+<h2>Getting Started</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p>Load <code>RPSopwith.rp6502</code> on your Picocomputer, or play in a browser:</p>
+<p style="text-align:center"><b>jasonfrowe.github.io/RPSopwith/RPSopwith</b></p>
+<p>Use a USB gamepad or a keyboard. In a browser, click the picture first, so that it hears the keys.</p>
+<img class="shot sm" src="img/title.png" alt="The title and its menu"><div class="cap">Up and down choose. Space, Enter or A starts.</div>
+<table><tr><th>Choose</th><th>And you get</th></tr>
+<tr><td><b>NOVICE</b></td><td>Rounds and bombs without end, no oxen or birds, and a plane that forgives you.</td></tr>
+<tr><td><b>EXPERT</b></td><td>The real thing: count your bombs, watch your speed, mind the animals.</td></tr>
+<tr><td style="white-space:nowrap"><b>VS COMPUTER</b></td><td>The same, and three enemy planes who don't care to be visited.</td></tr></table>
+<p>The other three lines are settings, and are kept: the <b>GRAPHICS</b> are <b>NEW</b> or <b>1984</b>; <b>STICK UP</b> is what pushing the stick does; and <b>MUSIC</b>. Left, right or fire changes one.</p>
+<div class="tip"><b>First flight?</b> Choose <b>NOVICE</b>, hold the throttle open, and read page 6.</div>
+<div class="folio">3</div>
+</section>
+
+<!-- 4 -->
+<section class="page">
+<h2>Controls</h2><div class="stripes"><i></i><i></i><i></i></div>
+<table><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr>
+<tr><td><b>Climb</b></td><td>, or Down</td><td>Stick or D-pad back</td></tr>
+<tr><td><b>Dive</b></td><td>/ or Up</td><td>Stick or D-pad forward</td></tr>
+<tr><td><b>Throttle</b></td><td>X more, Z less, or Right and Left</td><td>Right more, left less</td></tr>
+<tr><td><b>Flip over</b></td><td>. (period)</td><td>Y</td></tr>
+<tr><td><b>Guns</b></td><td>Space</td><td>X, or right shoulder or trigger</td></tr>
+<tr><td><b>Bomb</b></td><td>B</td><td>A, or left shoulder or trigger</td></tr>
+<tr><td><b>Fly home</b></td><td>H</td><td>B or Select</td></tr>
+<tr><td><b>Pause</b></td><td>P, Enter or Esc</td><td>Start</td></tr>
+<tr><td><b>New or 1984</b></td><td>G</td><td>On the menus</td></tr></table>
+<div class="note"><b>The stick is a control column:</b> pull it back and the nose comes up, push it and you dive. If that feels wrong, set <b>STICK UP</b> to <b>CLIMBS</b> on the menu. It changes the arrow keys too, but not comma and slash.</div>
+<h3>Flip over</h3>
+<p>Climb through half a loop and you're flying the other way, upside down. <b>Flip over</b> puts you the right way up. Upside down, climb and dive still turn the nose the way the <i>pilot</i> would feel it, so flip before you do anything clever.</p>
+<h3>Pause</h3>
+<img class="shot xs" src="img/pause.png" alt="The game, paused"><div class="cap">P or Start goes on. Esc or B gives up, and goes back to the title.</div>
+<div class="folio">4</div>
+</section>
+
+<!-- 5 -->
+<section class="page">
+<h2>The Instruments</h2><div class="stripes"><i></i><i></i><i></i></div>
+<div class="hud"><img src="img/hud.png" alt="The instruments along the bottom">
+<div class="tag" style="left:12%">1</div><div class="tag" style="left:34%">2</div><div class="tag" style="left:58%">3</div><div class="tag" style="left:90%">4</div></div>
+<div class="legend"><div class="n">1</div><div><b>The score,</b> and under it a propeller for each plane you have left. You start every mission with five.</div>
+<div class="n">2</div><div><b>The map:</b> the whole front, from end to end.</div>
+<div class="n">3</div><div><b>Dots on the map.</b> The white one that blinks is you. Orange is what you still have to destroy, blue is ours, and red is an enemy plane.</div>
+<div class="n">4</div><div><b>Four gauges,</b> from the top:</div></div>
+<table style="margin-top:.6em"><tr><td><b>Fuel</b></td><td>Every bit of speed drinks it. Empty, the engine dies and so do you. You're warned when it's low.</td></tr>
+<tr><td><b>Rounds</b></td><td>200 for the guns.</td></tr>
+<tr><td><b>Bombs</b></td><td>Five, a block for each.</td></tr>
+<tr><td><b>Throttle</b></td><td>Four notches, a block for each.</td></tr></table>
+<img class="shot sm" src="img/home.png" alt="On the runway at home"><div class="cap">At home, all of it fills up while you stand still.</div>
+<h3>Listen, too</h3>
+<p>The engine's note follows your speed and throttle: when it labours, you're about to stall. A whistle is a bomb on its way down. Every shot that hits you leaves a hole in your windscreen.</p>
+<div class="folio">5</div>
+</section>
+
+<!-- 6 -->
+<section class="page">
+<h2>Flying</h2><div class="stripes"><i></i><i></i><i></i></div>
+<h3 style="margin-top:0">Taking off</h3>
+<ol><li>Hold the <b>throttle</b> until all four blocks are lit.</li><li><b>Pull back</b> for a moment, no more, and let go. The nose stays where you leave it.</li><li>Leave the ground before you reach the ox.</li></ol>
+<div class="two"><div><img class="shot" src="img/climb.png" alt="Climbing away from the runway"><div class="cap">Up and away. Behind you are your own hangar and oil.</div></div><div><img class="shot" src="img/stall.png" alt="A stall"><div class="cap">Too steep, for too long.</div></div></div>
+<h3>Speed is everything</h3>
+<p>Climbing costs speed, and diving gives it back. In a steep climb the plane slows until the wings let go: that's a <b>stall</b>. Flying off the top of the sky is one too.</p>
+<p><b>To get out of it,</b> point the nose straight down and hold it there. When there's speed enough, you're <b>FLYING AGAIN</b>. Then pull up, gently. It takes height, so don't stall near the ground.</p>
+<div class="tip"><b>A novice's plane</b> doesn't stall. It only slows down, and at the top of the sky it turns its nose down by itself.</div>
+<div class="folio">6</div>
+</section>
+
+<!-- 7 -->
+<section class="page">
+<h2>Guns, Bombs and Home</h2><div class="stripes"><i></i><i></i><i></i></div>
+<h3 style="margin-top:0">Bombs</h3>
+<p>A bomb goes on at the plane's own speed while it falls. So let go <b>long before</b> you're over the target: the higher you are, the longer before. One bomb is enough for anything on the ground, and leaves a crater.</p>
+<img class="shot sm" src="img/falling.png" alt="A bomb falling towards a factory"><div class="cap">Let go here, and it lands on the factory.</div>
+<h3>Guns</h3>
+<p>Guns work on buildings too, from a shallow dive. Hit one again and again without a pause: a building that's only been scratched mends. With each mission it takes a hit more. And don't fly through what you've blown up.</p>
+<h3>Going home</h3>
+<p>When you're short of anything, go home. Press <b>H</b>, or <b>B</b> on a gamepad, and the plane flies back and lands by itself. <b>Then take your hands off:</b> touch the stick or the throttle and you have control again. It has to be flying, not stalled, for this to work.</p>
+<p>An empty tank takes ten seconds to fill, and a bomb two. You can leave whenever you like.</p>
+<div class="warn"><b>Don't try to land yourself.</b> Only the autopilot can. Wheels or no wheels, if you touch the ground it's a crash.</div>
+<div class="folio">7</div>
+</section>
+
+<!-- 8 -->
+<section class="page">
+<h2>What Stands Below</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p>Seventeen of the enemy's stand along the front, all with <b>red</b> marks. Destroy every one of them.</p>
+<div class="foe"><div class="pic"><img src="img/factory.png" alt=""></div><div><h3>Factory</h3><p>The most of them, and most like to stand in a valley. 100 points.</p></div></div><div class="foe"><div class="pic"><img src="img/hangar.png" alt=""></div><div><h3>Hangar</h3><p>Look for the red flag. 100 points.</p></div></div><div class="foe"><div class="pic"><img src="img/tank.png" alt=""></div><div><h3>Tank</h3><p>Low, and hard to hit with a gun. 100 points.</p></div></div><div class="foe"><div class="pic"><img src="img/oil.png" alt=""></div><div><h3>Oil</h3><p>200 points, and the biggest bang there is. The bits fly a long way: stay back.</p></div></div>
+<p>In the first mission they only stand there. From the second on, they <b>shoot back</b>.</p>
+<h3>Not these</h3>
+<div class="foe"><div class="pic"><img src="img/our_tank.png" alt=""></div><div><h3>Ours</h3><p>A hangar, oil and a tank, with <b>blue</b> marks, close to the runway. Hit one and you pay what it's worth.</p></div></div><div class="foe"><div class="pic"><img src="img/ox.png" alt=""></div><div><h3>Oxen</h3><p>There are two. One stands at the end of your runway. An ox costs 200 points, and its owner a good deal more.</p></div></div><div class="foe"><div class="pic"><img src="img/flock.png" alt=""></div><div><h3>Birds</h3><p>Fly into a flock and it's you who falls. A bird shot costs 25 points.</p></div></div>
+<div style="height:.7em"></div><img class="shot" style="width:42%;margin:0 auto" src="img/night.png" alt="Oil on fire at night"><div class="cap">Enemy oil, by night.</div>
+<div class="folio">8</div>
+</section>
+
+<!-- 9 -->
+<section class="page">
+<h2>The Enemy</h2><div class="stripes"><i></i><i></i><i></i></div>
+<p>In <b>VS COMPUTER</b> three planes guard the front. Each has its own land, and comes up as soon as you're over it.</p>
+<div class="two"><div><div class="foe"><div class="pic"><img src="img/enemy_red.png" alt=""></div><div><h3>Red</h3><p>The first to the right.</p></div></div><div class="foe"><div class="pic"><img src="img/enemy_gold.png" alt=""></div><div><h3>Blue</h3><p>Far to the right.</p></div></div></div><div><div class="foe"><div class="pic"><img src="img/enemy_grey.png" alt=""></div><div><h3>Grey</h3><p>All of the left.</p></div></div><div class="foe"><div class="pic"><img src="img/camel.png" alt=""></div><div><h3>You</h3><p>In khaki.</p></div></div></div></div>
+<img class="shot sm" src="img/dusk.png" alt="An enemy going down"><div class="cap">One of them goes down. 50 points.</div>
+<h3>How they fight</h3>
+<p>They try to get <b>behind you</b>, and they only fire when they have you in their sights. They don't run out of rounds. Shoot one down and another comes from the same hangar: planes don't have to be destroyed to win, so there's no shame in slipping by.</p>
+<ul><li><b>Turn towards them.</b> One that's behind you has the best of it; one that flies past has to come round again.</li><li><b>Loop, and flip over.</b> Half a loop up, and you're above and behind.</li><li><b>Go low.</b> They're careful near the ground, more than you need to be.</li><li><b>Don't ram.</b> It counts, but you both go down.</li></ul>
+<div class="folio">9</div>
+</section>
+
+<!-- 10 -->
+<section class="page">
+<h2>Missions and Scores</h2><div class="stripes"><i></i><i></i><i></i></div>
+<table><tr><th>For</th><th class="r">Points</th></tr>
+<tr><td>A factory, a hangar or a tank</td><td class="r">100</td></tr><tr><td>Oil</td><td class="r">200</td></tr><tr><td>An enemy plane</td><td class="r">50</td></tr>
+<tr><td>One of our own buildings</td><td class="r">&minus;100, oil &minus;200</td></tr><tr><td>Your plane, however you lose it</td><td class="r">&minus;50</td></tr><tr><td>An ox</td><td class="r">&minus;200</td></tr><tr><td>A bird</td><td class="r">&minus;25</td></tr></table>
+<p>When the last target falls, <b>the skies are ours</b>, and every plane you have left pays: 25 for the first, 50 for the next, and on to 125 for the fifth. With all five, that's 375.</p>
+<div class="two"><div><img class="shot" src="img/bonus.png" alt="A bonus for each plane left"><div class="cap">A bonus for each plane.</div></div><div><img class="shot" src="img/scores.png" alt="The best five"><div class="cap">The board, on the title.</div></div></div>
+<h3>The next mission</h3>
+<p>You get five new planes, and everything gets harder: all planes fly faster, targets take more hits from guns, and from the second mission they shoot, further each time until the seventh. The light changes as well, from noon to dusk, night and dawn, and round again.</p>
+<h3>The board</h3>
+<p>The best five are on the title, and are kept when you switch off. In a browser, the browser keeps them. Up and down change a letter, and fire takes it.</p>
+<div class="folio">10</div>
+</section>
+
+<!-- 11 -->
+<section class="page">
+<h2>1984, and the Band</h2><div class="stripes"><i></i><i></i><i></i></div>
+<h3 style="margin-top:0">The look of 1984</h3>
+<p>Press <b>G</b> at any time, also in the middle of a fight, or choose it on the menu. The pictures are the original's own, in the black, cyan, magenta and white that a PC's colour card had.</p>
+<div class="two"><div><img class="shot " src="img/dawn.png" alt="The new look"><div class="cap">NEW</div></div><div><img class="shot " src="img/1984.png" alt="The look of 1984"><div class="cap">1984</div></div></div>
+<p>It changes nothing but the picture. Whatever the look, what counts as a hit is decided by the shapes of 1984.</p>
+<h3>The band</h3>
+<p>The music is what was sung and marched to in 1914&ndash;18, for a regimental band:</p>
+<table><tr><td><b>The title</b></td><td>It's a Long Way to Tipperary</td></tr>
+<tr><td><b>Missions</b></td><td>Colonel Bogey, Mademoiselle from Armenti&egrave;res and Garryowen, in turn</td></tr></table>
+<p>The Picocomputer has three sound devices, and all of them play at once: the band has the nine channels of the OPL2, the engine and guns are on the PSG, and crashes, birds and the ox are samples.</p>
+<h3>Squadron log</h3>
+<table class="log"><tr><th>Date</th><th>Pilot</th><th>Mission</th><th class="r">Score</th></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr></table>
+<div class="folio">11</div>
+</section>
+
+<!-- 12 -->
+<section class="page back">
+<img class="logo" src="img/logo.png" alt="Sopwith">
+<h2>Advice from Old Pilots</h2><div class="stripes"><i></i><i></i><i></i></div>
+<ul><li>Tap the stick, don't lean on it. The plane turns for as long as you hold it.</li><li>Take off, then throttle on. There's no prize for flying slowly.</li><li>Go home before you must. A full tank is good for the length of the front three times over, and loops count.</li><li>Look at the map. An orange dot in a dip is best bombed from high up.</li><li>A plane costs 50 points now, and up to 125 at the end.</li><li>When it's all gone wrong, point it at something orange.</li></ul>
+<div class="grid4"><img src="img/bombed.png" alt="A factory bombed"><img src="img/dusk.png" alt="Dusk"><img src="img/night.png" alt="Night"><img src="img/dawn.png" alt="Dawn"></div>
+<p class="small">Sopwith, for the Picocomputer RP6502: picocomputer.github.io<br>The game and its source: github.com/jasonfrowe/RPSopwith<br>Sopwith is copyright 1984&ndash;2000 David L. Clark. The rules and the pictures of 1984 come from SDL Sopwith, copyright 2001&ndash;2005 Simon Howard and others.<br>Free software, under the GNU General Public License, version 2 or later.</p>
+</section>
+
+</body>
+</html>

@@ -1,383 +1,521 @@
+/*
+ * Sopwith, for the Picocomputer 6502. The war goes on in sim.c, 10 steps a second, as it did in 1984; here are the menus around it, and the
+ * loop, which shows 60 pictures a second.
+ */
 #include <rp6502.h>
-#include <stdbool.h>
-#include <stdint.h>
-#include "ambient_birds.h"
-#include "ambient_flocks.h"
-#include "constants.h"
+#include <stdio.h>
+#include <string.h>
+#include "engine.h"
+#include "game.h"
 #include "input.h"
-#include "flight.h"
-#include "enemy_planes.h"
-#include "ground_targets.h"
-#include "resources.h"
-#include "projectiles.h"
-#include "sprite_mode5.h"
-#include "tile_mode2.h"
-#include "text_mode1.h"
-#include "minimap.h"
-#include "menu.h"
-#include "music_player.h"
+#include "music.h"
+#include "save.h"
 #include "sfx.h"
 
-typedef enum game_mode_e {
-    GAME_MODE_MENU = 0,
-    GAME_MODE_PLAYING,
-    GAME_MODE_LEVEL_COMPLETE,
-    GAME_MODE_GAME_OVER,
-    GAME_MODE_CAMPAIGN_COMPLETE
-} game_mode_t;
+enum { ST_TITLE, ST_FLY, ST_PAUSE, ST_BONUS, ST_ENTRY };
+uint8_t state;
+uint16_t clock_;                /* frames in this state */
+volatile uint8_t debug_level;   /* the tests poke this: the level a game starts at */
+uint16_t pictures;
+uint8_t took[4];                /* how many frames the pictures took */
+uint32_t sim_hash;              /* of all the steps so far, for the tests */
 
-enum {
-    GAME_TICK_DIV_10HZ = 6u,
-    CRASH_RESPAWN_DELAY_TICKS_10HZ = 20u,
-    WIN_TIMEOUT_TICKS_10HZ = 72u,
-    WIN_FRAME_HOLD_TICKS_10HZ = 18u,
-    WIN_FRAME_RIGHT_BASE = 40u,
-    WIN_FRAME_FLIPPED_BASE = 44u,
-    GAME_OVER_DELAY_TICKS_10HZ = 40u,
-    CAMPAIGN_COMPLETE_DELAY_TICKS_10HZ = 72u,
-    MAX_GAME_LEVEL = 10u,
-    STATUS_ROW_MAIN = 14u,
-    STATUS_ROW_SUB = 15u
-};
+static uint8_t phase;           /* frames into the step */
+static uint8_t choice, page;
+static uint16_t message_left;
+static uint8_t rank, letter;
 
-static game_mode_t s_game_mode = GAME_MODE_MENU;
-static uint8_t s_mode_tick_div = 0u;
-static uint8_t s_mode_timer_10hz = 0u;
-static uint8_t s_current_level = 1u;
-static bool s_current_enemies_enabled = true;
-static bool s_crash_accounted = false;
-static bool s_win_flipped = false;
-static uint8_t s_play_tick_div = 0u;
-static uint8_t s_crash_respawn_timer_10hz = 0u;
+/* ---------------------------------------------------------------- messages, over the flying */
 
-static bool init_video(void)
+#define MESSAGE_ROW 4 /* and the rows around it, for the plate */
+
+static const char *message_text;    /* 0 when it's a heading that's shown */
+static uint8_t message_colour, message_w, message_open;
+
+static void message_clear(void)
 {
-    int rc;
+    text_clear(MESSAGE_ROW - 1, 4);
+}
 
-    rc = xreg_vga_canvas(1);
-    if (rc < 0) {
+/* It opens from the middle, in message_step() */
+static void message(uint8_t colour, const char *s, uint16_t frames)
+{
+    message_clear();
+    message_text = s;
+    message_colour = colour;
+    message_w = ((uint8_t)strlen(s) + 5) & ~1;
+    message_open = 2;
+    message_left = frames;
+}
+
+static void heading(uint8_t glyph, uint8_t w, uint8_t number, uint16_t frames)
+{
+    message_clear();
+    uint8_t digits = !number ? 0 : number > 9 ? 3 : 2, all = w + digits, col = (40 - all) / 2;
+    text_panel(col - 2, MESSAGE_ROW, all + 4, 2);
+    text_big(col, MESSAGE_ROW, glyph, w);
+    if (number > 9)
+        text_big_digit(col + w + 1, MESSAGE_ROW, number / 10);
+    if (number)
+        text_big_digit(col + all - 1, MESSAGE_ROW, number % 10);
+    message_open = message_w = 0;
+    message_left = frames;
+}
+
+static void message_step(uint8_t n)
+{
+    if (!message_left)
+        return;
+    if (message_open < message_w) {
+        message_open = message_open + 6 > message_w ? message_w : message_open + 6;
+        text_panel((40 - message_open) / 2, MESSAGE_ROW, message_open, 1);
+        if (message_open == message_w)
+            text_centre(MESSAGE_ROW, C_PANEL << 4 | message_colour, message_text);
+    }
+    message_left = message_left > n ? message_left - n : 0;
+    if (!message_left)
+        message_clear();
+}
+
+static void enter(uint8_t s)
+{
+    state = s;
+    clock_ = 0;
+    text_clear(0, 26);
+    message_left = 0;
+    input_forget();
+}
+
+/* ---------------------------------------------------------------- the title */
+
+enum { M_NOVICE, M_EXPERT, M_COMPUTER, M_LOOK, M_STICK, M_MUSIC, MENU };
+
+#define TITLE_ROW 15 /* low, so that the war's to be seen */
+
+static const char *option(uint8_t k)
+{
+    static const char *const names[MENU] = {"NOVICE", "EXPERT", "VS COMPUTER", 0, 0, 0};
+    switch (k) {
+    case M_LOOK:
+        return old ? "GRAPHICS     1984" : "GRAPHICS      NEW";
+    case M_STICK:
+        return arcade ? "STICK UP   CLIMBS" : "STICK UP    DIVES";
+    case M_MUSIC:
+        return music_on ? "MUSIC          ON" : "MUSIC         OFF";
+    }
+    return names[k];
+}
+
+#define MENU_COL 8 /* the menus' plates */
+#define MENU_W 24
+
+static void options(uint8_t from, uint8_t row)
+{
+    for (uint8_t k = from; k < MENU; k++, row++) {
+        bool on = k == choice;
+        uint8_t colour = on ? C_PICK << 4 | C_GOLD : C_PANEL << 4 | (k >= M_LOOK ? C_GREY : C_WHITE);
+        text(MENU_COL + 1, row, colour, on ? " >                    " : "                      ");
+        text(MENU_COL + 4, row, colour, option(k));
+        if (k == M_COMPUTER)
+            row++;
+    }
+}
+
+static void scores(void)
+{
+    static const uint8_t board[2] = {BIG_BOARD};
+    text_big((40 - board[1]) / 2, TITLE_ROW, board[0], board[1]);
+    for (uint8_t i = 0; i < SCORES; i++) {
+        uint8_t c = C_PANEL << 4 | (i ? C_WHITE : C_GOLD);
+        text(13, TITLE_ROW + 2 + i, c, saved.name[i]);
+        text(21, TITLE_ROW + 2 + i, c, number(saved.score[i]));
+    }
+}
+
+static void title_page(void)
+{
+    text_panel(MENU_COL, TITLE_ROW, MENU_W, 7);
+    if (page == 1)
+        scores();
+    else
+        options(0, TITLE_ROW);
+    text_strip(25, "AFTER DAVID L. CLARK'S SOPWITH, 1984");
+}
+
+static void look(void)
+{
+    old = !old;
+    gfx_look();
+    hud_reset();
+    if (state == ST_TITLE)
+        gfx_logo(true);
+    saved.old = old;
+}
+
+static void to_title(void)
+{
+    engine_stop();
+    sfx_quiet = true;
+    score = 0;
+    sim_start(DEMO, 0);
+    gfx_light();
+    gfx_reset();
+    gfx_logo(true);
+    hud_reset();
+    enter(ST_TITLE);
+    page = 0;
+    phase = 0;
+    title_page();
+    music_play(SONG_TITLE);
+}
+
+/* An option with left, right or fire; whether it was one */
+static bool turn_option(uint8_t k)
+{
+    if (k == M_LOOK) {
+        look();
+    } else if (k == M_STICK) {
+        arcade = !arcade;
+        saved.arcade = arcade;
+    } else if (k == M_MUSIC) {
+        music_on = !music_on;
+        saved.music = music_on;
+        if (!music_on)
+            music_stop();
+        else
+            music_play(state == ST_TITLE ? SONG_TITLE : level % 3);
+        if (state == ST_PAUSE)
+            music_pause(true);
+    } else {
         return false;
     }
-
-    tile_mode2_init();
-    tile_hud_init();
-    sprite_mode5_players_init();
-    sprite_mode5_init_targets();
-    sprite_mode5_init_projectiles();
-    text_mode1_init();
-    minimap_init();
-
+    save_store();
     return true;
 }
 
-static void init_world(void)
+static void begin_level(void)
 {
-    resources_init();
-    ground_targets_init();
-    projectiles_init();
-    enemy_planes_init();
-    ambient_flocks_init();
-    ambient_birds_init();
+    gfx_light();
+    gfx_reset();
+    gfx_logo(false);
+    hud_reset();
+    enter(ST_FLY);
+    phase = 0;
+    heading(BIG_MISSION, level + 1, 150);
+    music_play(level % 3);
+    engine_start();
 }
 
-static void reset_level_world(void)
+static void menu_sound(uint8_t id)
 {
-    flight_set_level(s_current_level);
-    enemy_planes_set_level(s_current_level);
-    enemy_planes_set_enabled(s_current_enemies_enabled);
-    ground_targets_set_level(s_current_level);
-    ground_targets_init();
-    projectiles_init();
-    enemy_planes_init();
-    ambient_flocks_init();
-    ambient_birds_init();
-    flight_init();
+    sfx_quiet = false;
+    sfx_play(id, SFX_PRI_EVENT);
+    sfx_quiet = state == ST_TITLE;
 }
 
-static uint8_t s_vsync_last = 0;
-
-static void wait_for_vsync(void)
+/* Up, down and the rest, for the options from first on; the one that's been chosen, or NONE */
+static uint8_t menu(uint8_t first)
 {
-    while (RIA.vsync == s_vsync_last) {
+    uint8_t was = choice;
+    if (pressed(IN_UP))
+        choice = choice == first ? MENU - 1 : choice - 1;
+    if (pressed(IN_DOWN))
+        choice = choice == MENU - 1 ? first : choice + 1;
+    if (choice != was)
+        menu_sound(SFX_MOVE);
+    if (choice >= M_LOOK && pressed(IN_LEFT | IN_RIGHT | IN_GO)) {
+        menu_sound(SFX_MOVE);
+        turn_option(choice);
+        return NONE;
     }
-    s_vsync_last = RIA.vsync;
+    return pressed(IN_GO) ? choice : NONE;
 }
 
-static void clear_status_rows(void)
+static void title(void)
 {
-    text_mode1_put_string(0, STATUS_ROW_MAIN, 0, "                                        ");
-    text_mode1_put_string(0, STATUS_ROW_SUB, 0, "                                        ");
-}
-
-static void show_game_over_text(void)
-{
-    clear_status_rows();
-    text_mode1_put_string(16, STATUS_ROW_MAIN, 13, "THE END");
-}
-
-static void show_campaign_complete_text(void)
-{
-    clear_status_rows();
-    text_mode1_put_string(11, STATUS_ROW_MAIN, 13, "CAMPAIGN COMPLETE");
-    text_mode1_put_string(16, STATUS_ROW_SUB, 11, "LEVEL 10");
-}
-
-static void show_level_complete_text(void)
-{
-    char level_line[9];
-
-    clear_status_rows();
-    text_mode1_put_string(13, STATUS_ROW_MAIN, 10, "LEVEL COMPLETE");
-
-    level_line[0] = 'L';
-    level_line[1] = 'E';
-    level_line[2] = 'V';
-    level_line[3] = 'E';
-    level_line[4] = 'L';
-    level_line[5] = ' ';
-    level_line[6] = (char)('0' + ((s_current_level / 10u) % 10u));
-    level_line[7] = (char)('0' + (s_current_level % 10u));
-    level_line[8] = '\0';
-    text_mode1_put_string(16, STATUS_ROW_SUB, 11, level_line);
-}
-
-static void activate_menu_scene(void)
-{
-    resources_init();
-    reset_level_world();
-    enemy_planes_set_enabled(false);
-    music_player_play_menu();
-    clear_status_rows();
-    menu_activate();
-    s_game_mode = GAME_MODE_MENU;
-    s_mode_tick_div = 0u;
-    s_mode_timer_10hz = 0u;
-    s_play_tick_div = 0u;
-    s_crash_respawn_timer_10hz = 0u;
-    s_crash_accounted = false;
-}
-
-static void start_game_session(uint8_t level, bool enemies_enabled)
-{
-    s_current_level = level;
-    s_current_enemies_enabled = enemies_enabled;
-    music_player_stop();
-    resources_init();
-    reset_level_world();
-    text_mode1_clear();
-    text_mode1_reset_score();
-    clear_status_rows();
-    s_game_mode = GAME_MODE_PLAYING;
-    s_mode_tick_div = 0u;
-    s_mode_timer_10hz = 0u;
-    s_play_tick_div = 0u;
-    s_crash_respawn_timer_10hz = 0u;
-    s_crash_accounted = false;
-}
-
-static void advance_to_next_level(void)
-{
-    if (s_current_level < MAX_GAME_LEVEL) {
-        ++s_current_level;
+    if (pressed(IN_LOOK)) {
+        look();
+        save_store();
+        title_page();
     }
-
-    resources_on_respawn();
-    reset_level_world();
-    clear_status_rows();
-    s_game_mode = GAME_MODE_PLAYING;
-    s_mode_tick_div = 0u;
-    s_mode_timer_10hz = 0u;
-    s_play_tick_div = 0u;
-    s_crash_respawn_timer_10hz = 0u;
-    s_crash_accounted = false;
+    if (pressed(0xFF) && page) {
+        page = 0;
+        clock_ = 0;
+        title_page();
+        return;
+    }
+    if (pressed(0xFF)) {
+        uint8_t k = menu(0);
+        clock_ = 0;
+        if (k != NONE) {
+            menu_sound(SFX_LAND);
+            sfx_quiet = false;
+            score = 0;
+            sim_start(k, debug_level);
+            begin_level();
+            return;
+        }
+        options(0, TITLE_ROW);
+    }
+    if (clock_ > 600) {
+        clock_ = 0;
+        page ^= 1;
+        title_page();
+    }
+    if (steps > 1800 || crashes) {      /* the demo's war starts again */
+        sim_start(DEMO, 0);
+        gfx_reset();
+        phase = 0;
+    }
 }
 
-static void update_win_animation_frame(void)
-{
-    uint8_t ticks_left = s_mode_timer_10hz;
-    uint8_t block;
-    uint8_t frame_index;
+/* ---------------------------------------------------------------- the war */
 
-    if (ticks_left == 0u) { ticks_left = 1u; }
-    block = (uint8_t)((ticks_left - 1u) / WIN_FRAME_HOLD_TICKS_10HZ);
-    if (block > 3u) { block = 3u; }
-    frame_index = (uint8_t)((s_win_flipped ? WIN_FRAME_FLIPPED_BASE : WIN_FRAME_RIGHT_BASE) + block);
-    xram0_struct_set(PLAYER_CONFIG, vga_mode5_sprite_t, xram_sprite_ptr,
-                     (uint16_t)(PLAYER_DATA + ((unsigned)frame_index * PLAYER_FRAME_SIZE)));
+/* The next picture's place in the step; the step itself when it's due */
+static void war(uint8_t n)
+{
+    phase += n;
+    if (phase < 6)
+        return;
+    phase -= 6;
+    if (phase > 5)
+        phase = 5;
+    uint8_t keys = input_fly();
+    if (o_y[0] < ground[o_x[0] + 8] + 20) /* no bombs with the wheels on the ground: in 1984 that was the end of you */
+        keys &= (uint8_t)~K_BOMB;
+    sim_step(keys);
+    for (uint8_t i = 0; i < PLANES; i++)
+        sim_hash = (sim_hash << 5 | sim_hash >> 27) ^ (uint16_t)o_x[i] ^ ((uint32_t)(uint16_t)o_y[i] << 16);
 }
 
-static void enter_level_complete_mode(void)
+static void pause_page(void)
 {
-    s_win_flipped = flight_plane_orient();
-    s_game_mode = GAME_MODE_LEVEL_COMPLETE;
-    s_mode_tick_div = 0u;
-    s_mode_timer_10hz = WIN_TIMEOUT_TICKS_10HZ;
-    show_level_complete_text();
+    static const uint8_t word[2] = {BIG_PAUSED};
+    text_panel(MENU_COL, 8, MENU_W, 8);
+    text_big((40 - word[1]) / 2, 8, word[0], word[1]);
+    options(M_LOOK, 11);
+    text_centre(15, C_PANEL << 4 | C_ICE, pad_on ? "START: FLY   B: END" : "P: FLY   ESC: END");
 }
 
-static void enter_game_over_mode(void)
+static void flying(uint8_t n)
 {
-    s_game_mode = GAME_MODE_GAME_OVER;
-    s_mode_tick_div = 0u;
-    s_mode_timer_10hz = GAME_OVER_DELAY_TICKS_10HZ;
-    show_game_over_text();
-}
-
-static void enter_campaign_complete_mode(void)
-{
-    s_game_mode = GAME_MODE_CAMPAIGN_COMPLETE;
-    s_mode_tick_div = 0u;
-    s_mode_timer_10hz = CAMPAIGN_COMPLETE_DELAY_TICKS_10HZ;
-    show_campaign_complete_text();
-}
-
-static void update_player_projectiles(const input_actions_t *actions)
-{
-    projectiles_update(flight_world_x(), actions);
-    ground_targets_update(flight_world_x());
-    ambient_flocks_update(flight_world_x());
-    ambient_birds_update(flight_world_x());
-}
-
-static void render_menu_scene(void)
-{
-    uint16_t camera_world_x = flight_world_x();
-
-    enemy_planes_update(camera_world_x);
-    ground_targets_update(camera_world_x);
-    ambient_flocks_update(camera_world_x);
-    ambient_birds_update(camera_world_x);
-}
-
-static void update_player(const input_actions_t *actions)
-{
-    flight_update(actions);
-
-    if (!flight_is_crashed()) {
-        int16_t plane_center_y = (int16_t)(flight_plane_y_physics() + PLANE_HITBOX_CENTER_Y_OFFSET_PX);
-        bool flock_hit = ambient_flocks_scatter_at(
-            flight_world_x_physics(),
-            plane_center_y,
-            (uint8_t)PLANE_HITBOX_HALF_WIDTH_LEFT_PX);
-        bool bird_hit = ambient_birds_check_plane_hit(
-            flight_world_x_physics(),
-            plane_center_y,
-            (uint8_t)PLANE_HITBOX_HALF_WIDTH_LEFT_PX,
-            (uint8_t)PLANE_HITBOX_HALF_HEIGHT_UP_PX);
-
-        if (flock_hit || bird_hit) {
-            flight_apply_debris_hit();
-            if (flock_hit) {
-                ambient_birds_spawn_splat(flight_world_x_physics(), plane_center_y);
-            }
+    static bool warned;
+    if (pressed(IN_LOOK)) {
+        look();
+        save_store();
+        return;
+    }
+    if (pressed(IN_START) && !ending) {
+        enter(ST_PAUSE);
+        choice = M_LOOK;
+        music_pause(true);
+        engine_stop();
+        sfx_stop(LANE_FALL);
+        sfx_stop_pcm();
+        pause_page();
+        return;
+    }
+    uint8_t was = o_state[0], lost = crashes, end = ending;
+    war(n);
+    if (o_state[0] != was) {
+        if (o_state[0] == STALLED)
+            message(C_RED, "STALL! PUSH THE NOSE DOWN", 100);
+        else if (was == STALLED && o_state[0] == FLYING)
+            message(C_GREEN, "FLYING AGAIN", 50);
+    }
+    if (crashes != lost && !ending) {
+        static char s[20];
+        uint8_t left = MAX_CRASH - crashes;
+        sprintf(s, "%u PLANE%s LEFT", left, left == 1 ? "" : "S");
+        message(C_GOLD, s, 120);
+    }
+    if (o_state[0] <= STALLED && !ending)
+        engine_start();
+    if (ending && !end) {
+        if (ending == WINNER) {
+            engine_stop();
+            music_play_once(SONG_WIN);
+            heading(BIG_WON, 0, 600);
+        } else {
+            music_play_once(SONG_OVER);
+            heading(BIG_LOST, 0, 600);
         }
     }
+    bool low = p_fuel[0] < MAX_FUEL / 6;
+    if (low && !warned && o_state[0] == FLYING) {
+        message(C_RED, pad_on ? "LOW ON FUEL: B FLIES YOU HOME" : "LOW ON FUEL: H FLIES YOU HOME", 150);
+        sfx_play(SFX_WARN, SFX_PRI_EVENT);
+    }
+    warned = low;
+    static bool told;
+    if (clock_ < 60)
+        told = false;
+    if (!told && !message_left && clock_ > 300 && !level && !crashes && !p_at_home[0] && o_state[0] == FLYING && !p_going_home) {
+        told = true;
+        message(C_WHITE, pad_on ? "B OR SELECT: FLY HOME" : "H: FLY HOME", 200);
+    }
+    if (p_at_home[0] && !p_speed[0] && !message_left && clock_ > 200 && !score)
+        message(C_WHITE, pad_on ? (arcade ? "RIGHT: THROTTLE   UP: CLIMB" : "RIGHT: THROTTLE   BACK: CLIMB") : arcade ? "X: THROTTLE   UP: CLIMB" : "X: THROTTLE   COMMA: CLIMB", 200);
+    if (!level_over)
+        return;
+    engine_stop();
+    if (ending == WINNER) {
+        enter(ST_BONUS);
+        static const uint8_t word[2] = {BIG_BONUS};
+        text_panel(MENU_COL, 9, MENU_W, 4);
+        text_big((40 - word[1]) / 2, 9, word[0], word[1]);
+        return;
+    }
+    for (rank = 0; rank < SCORES && score <= saved.score[rank]; rank++) {}
+    if (rank == SCORES || score <= 0) {
+        to_title();
+        return;
+    }
+    for (uint8_t i = SCORES - 1; i > rank; i--) {
+        saved.score[i] = saved.score[i - 1];
+        memcpy(saved.name[i], saved.name[i - 1], 4);
+    }
+    saved.score[rank] = score;
+    strcpy(saved.name[rank], "AAA");
+    letter = 0;
+    enter(ST_ENTRY);
 }
 
-static void update_playing_mode(const input_actions_t *actions)
+static void paused(void)
 {
-    if (++s_play_tick_div >= GAME_TICK_DIV_10HZ) {
-        s_play_tick_div = 0u;
-        if (s_crash_respawn_timer_10hz > 0u) {
-            --s_crash_respawn_timer_10hz;
-        }
+    if (pressed(IN_BACK)) {
+        music_stop();
+        to_title();
+        return;
     }
+    if (pressed(IN_START) && !(choice >= M_LOOK && pressed(IN_GO))) {
+        enter(ST_FLY);
+        music_pause(false);
+        return;
+    }
+    if (pressed(0xFF)) {
+        if (pressed(IN_LOOK)) {
+            look();
+            save_store();
+        }
+        menu(M_LOOK);
+        pause_page();
+    }
+}
 
-    enemy_planes_update(flight_world_x());
-    update_player(actions);
-    update_player_projectiles(actions);
+/* Every plane that's left is worth more than the last */
+static void bonus(void)
+{
+    static uint8_t inc;
+    if (clock_ < 30) {
+        inc = 0;
+        return;
+    }
+    if (clock_ < 45)
+        return;
+    clock_ = 30;
+    if (crashes < MAX_CRASH) {
+        static char s[24];
+        crashes++;
+        inc += 25;
+        score += inc;
+        sprintf(s, "PLANE %u     +%u ", crashes, inc);
+        text_centre(12, C_PANEL << 4 | C_WHITE, s);
+        sfx_play(SFX_COUNT_UP, SFX_PRI_EVENT);
+    } else if (++inc > 129) {
+        sim_start(mode, level + 1);
+        begin_level();
+    }
+}
 
-    if (!s_crash_accounted && flight_is_crashed()) {
-        resources_on_plane_lost();
-        text_mode1_score_crash();
-        s_crash_accounted = true;
-        s_crash_respawn_timer_10hz = CRASH_RESPAWN_DELAY_TICKS_10HZ;
-
-        if (!resources_can_respawn()) {
-            enter_game_over_mode();
+static void entry(void)
+{
+    if (clock_ < 3) {
+        text_panel(2, 8, 36, 7);
+        text_centre(8, C_PANEL << 4 | C_GOLD, "A NAME FOR THE SQUADRON'S BOARD");
+        letter = 0;
+    }
+    char *s = saved.name[rank];
+    if (pressed(IN_UP))
+        s[letter] = s[letter] == 'Z' ? 'A' : s[letter] + 1;
+    if (pressed(IN_DOWN))
+        s[letter] = s[letter] == 'A' ? 'Z' : s[letter] - 1;
+    if (pressed(IN_UP | IN_DOWN))
+        sfx_play(SFX_MOVE, SFX_PRI_EVENT);
+    if (pressed(IN_LEFT) && letter)
+        letter--;
+    if (pressed(IN_RIGHT) && letter < 2)
+        letter++;
+    if (pressed(IN_GO)) {
+        sfx_play(SFX_LAND, SFX_PRI_EVENT);
+        if (++letter == 3) {
+            save_store();
+            to_title();
+            page = 1;
+            title_page();
             return;
         }
     }
-
-    if (s_crash_accounted && flight_is_crashed() && resources_can_respawn() &&
-        (actions->start || s_crash_respawn_timer_10hz == 0u)) {
-        resources_on_respawn();
-        flight_respawn();
-        s_crash_respawn_timer_10hz = 0u;
-        s_crash_accounted = false;
-        clear_status_rows();
-    }
-
-    if (!flight_is_crashed() && !flight_is_falling() &&
-        ground_targets_all_enemy_targets_destroyed()) {
-        if (s_current_level >= MAX_GAME_LEVEL) {
-            enter_campaign_complete_mode();
-        } else {
-            enter_level_complete_mode();
-        }
-    }
-}
-
-static void update_nonplaying_mode(void)
-{
-    if (++s_mode_tick_div >= GAME_TICK_DIV_10HZ) {
-        s_mode_tick_div = 0u;
-        if (s_mode_timer_10hz > 0u) {
-            --s_mode_timer_10hz;
-        }
-    }
-
-    if (s_mode_timer_10hz != 0u) {
-        return;
-    }
-
-    if (s_game_mode == GAME_MODE_LEVEL_COMPLETE) {
-        advance_to_next_level();
-    } else if (s_game_mode == GAME_MODE_GAME_OVER || s_game_mode == GAME_MODE_CAMPAIGN_COMPLETE) {
-        activate_menu_scene();
+    text_centre(10, C_PANEL << 4 | C_WHITE, number(score));
+    for (uint8_t k = 0; k < 3; k++) {
+        char c[4] = {' ', s[k], ' ', 0};
+        bool on = k == letter;
+        uint8_t col = 15 + k * 3;
+        text(col, 12, C_PANEL << 4 | C_GOLD, on ? " ^ " : "   ");
+        text(col, 13, on ? C_PICK << 4 | C_GOLD : C_PANEL << 4 | C_WHITE, c);
+        text(col, 14, C_PANEL << 4 | C_GOLD, on ? " _ " : "   ");
     }
 }
 
 int main(void)
 {
-    input_actions_t actions;
-    uint8_t start_level;
-    bool enemies_enabled;
-
+    save_load();
+    old = saved.old;
+    arcade = saved.arcade;
+    music_on = saved.music;
+    gfx_init();
     input_init();
-
-    if (!init_video()) {
-        return 1;
-    }
-
-    music_player_init();
+    music_init();
     sfx_init();
-
-    activate_menu_scene();
-    menu_init();
-
-    while (true) {
-        wait_for_vsync();
-
-        input_poll(&actions);
-
-        if (s_game_mode == GAME_MODE_MENU) {
-            render_menu_scene();
-            menu_update(&actions);
-
-            if (menu_consume_start_request(&start_level, &enemies_enabled)) {
-                start_game_session(start_level, enemies_enabled);
-            }
-        } else if (s_game_mode == GAME_MODE_PLAYING) {
-            update_playing_mode(&actions);
-        } else {
-            if (s_game_mode == GAME_MODE_LEVEL_COMPLETE) {
-                update_win_animation_frame();
-            }
-            update_nonplaying_mode();
+    gfx_look();
+    to_title();
+    uint8_t vs = RIA.vsync;
+    for (;;) {
+        while (vs == RIA.vsync) {}
+        uint8_t n = RIA.vsync - vs;
+        vs += n;
+        gfx_show();
+        pictures++;
+        took[n > 3 ? 3 : n]++;
+        if (n > 1)
+            late++;
+        for (uint8_t i = n > 4 ? 4 : n; i; i--)
+            sfx_update();
+        music_update(n);
+        input_update();
+        clock_ += n;
+        switch (state) {
+        case ST_TITLE:
+            war(n);
+            title();
+            break;
+        case ST_FLY:
+            message_step(n);
+            flying(n);
+            break;
+        case ST_PAUSE:
+            paused();
+            break;
+        case ST_BONUS:
+            bonus();
+            break;
+        case ST_ENTRY:
+            entry();
         }
-
-        music_player_update();
-        minimap_update_player(flight_world_x());
+        if (state == ST_FLY)
+            engine_update();
+        hud_update();
+        gfx_build(phase);
+        vs = (uint8_t)(RIA.vsync - vs) > 8 ? RIA.vsync : vs; /* a new look or a new level takes a while: that isn't made up */
     }
 }
