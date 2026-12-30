@@ -38,6 +38,7 @@ frames: 170
 | Fly home by itself | `H` | B or Select |
 | Pause | `P`, Enter or Esc | Start |
 | New look or 1984 | `G` | On the menus |
+| Leave the game | On the menus | On the menus |
 
 STICK UP on the menu says what pushing the stick (or the up arrow) does: DIVES, as in a real plane, or CLIMBS.
 

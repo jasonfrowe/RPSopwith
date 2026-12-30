@@ -1,10 +1,11 @@
 # Handoff: 2026-12-28
 
 ## State
+- **QUIT is on the title and in the pause** (2026-12-30): the program ends, and a launcher like `../RP6502_Arcade` comes back. Tested in the emulator only; the manual doesn't have it yet.
 - Rewritten on SDK 0.46 and playable from end to end in the emulator: three modes, missions one after the other, high scores. The user has played it on real hardware: "works great".
 - Committed and pushed to `main`, and the web player is live (see Publishing).
 - **Released as V2.0** on GitHub, 2026-12-28, from `ee7ab3e`.
-- `tests/run.py`: 17, all passing. 60 pictures a second, at most 3 late in a fight.
+- `tests/run.py`: 18, all passing. 60 pictures a second, at most 3 late in a fight.
 - Room: about 7 KB of RAM, less the stack.
 
 ## The user asked for

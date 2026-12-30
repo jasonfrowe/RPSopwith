@@ -14,6 +14,7 @@ Bombs         B                        A, left shoulder
 Fly home      H                        B or Select
 Pause         P                        Start
 1984 or new   G                        (on the menus)
+Leave         QUIT THE GAME, on the title and in the pause
 
 Arrow keys are the stick: down is back. STICK UP on the menu says
 what forward does: DIVES, as in a real plane, or CLIMBS.

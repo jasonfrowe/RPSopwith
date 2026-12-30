@@ -4,6 +4,7 @@
  */
 #include <rp6502.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "engine.h"
 #include "game.h"
@@ -88,13 +89,13 @@ static void enter(uint8_t s)
 
 /* ---------------------------------------------------------------- the title */
 
-enum { M_NOVICE, M_EXPERT, M_COMPUTER, M_LOOK, M_STICK, M_MUSIC, MENU };
+enum { M_NOVICE, M_EXPERT, M_COMPUTER, M_LOOK, M_STICK, M_MUSIC, M_QUIT, MENU };
 
-#define TITLE_ROW 15 /* low, so that the war's to be seen */
+#define TITLE_ROW 14 /* low, so that the war's to be seen */
 
 static const char *option(uint8_t k)
 {
-    static const char *const names[MENU] = {"NOVICE", "EXPERT", "VS COMPUTER", 0, 0, 0};
+    static const char *const names[MENU] = {"NOVICE", "EXPERT", "VS COMPUTER", 0, 0, 0, "QUIT THE GAME"};
     switch (k) {
     case M_LOOK:
         return old ? "GRAPHICS     1984" : "GRAPHICS      NEW";
@@ -134,7 +135,7 @@ static void scores(void)
 
 static void title_page(void)
 {
-    text_panel(MENU_COL, TITLE_ROW, MENU_W, 7);
+    text_panel(MENU_COL, TITLE_ROW, MENU_W, 8);
     if (page == 1)
         scores();
     else
@@ -223,12 +224,20 @@ static uint8_t menu(uint8_t first)
         choice = choice == MENU - 1 ? first : choice + 1;
     if (choice != was)
         menu_sound(SFX_MOVE);
-    if (choice >= M_LOOK && pressed(IN_LEFT | IN_RIGHT | IN_GO)) {
+    if (choice >= M_LOOK && choice < M_QUIT && pressed(IN_LEFT | IN_RIGHT | IN_GO)) {
         menu_sound(SFX_MOVE);
         turn_option(choice);
         return NONE;
     }
     return pressed(IN_GO) ? choice : NONE;
+}
+
+/* Back to the monitor, or a launcher */
+static void quit(void)
+{
+    engine_stop();
+    music_stop();
+    exit(0);
 }
 
 static void title(void)
@@ -247,6 +256,8 @@ static void title(void)
     if (pressed(0xFF)) {
         uint8_t k = menu(0);
         clock_ = 0;
+        if (k == M_QUIT)
+            quit();
         if (k != NONE) {
             menu_sound(SFX_LAND);
             sfx_quiet = false;
@@ -291,10 +302,10 @@ static void war(uint8_t n)
 static void pause_page(void)
 {
     static const uint8_t word[2] = {BIG_PAUSED};
-    text_panel(MENU_COL, 8, MENU_W, 8);
+    text_panel(MENU_COL, 8, MENU_W, 9);
     text_big((40 - word[1]) / 2, 8, word[0], word[1]);
     options(M_LOOK, 11);
-    text_centre(15, C_PANEL << 4 | C_ICE, pad_on ? "START: FLY   B: END" : "P: FLY   ESC: END");
+    text_centre(16, C_PANEL << 4 | C_ICE, pad_on ? "START: FLY   B: END" : "P: FLY   ESC: END");
 }
 
 static void flying(uint8_t n)
@@ -398,7 +409,8 @@ static void paused(void)
             look();
             save_store();
         }
-        menu(M_LOOK);
+        if (menu(M_LOOK) == M_QUIT)
+            quit();
         pause_page();
     }
 }

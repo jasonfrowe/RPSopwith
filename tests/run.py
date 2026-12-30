@@ -117,7 +117,7 @@ def t_demo(g):
 
 
 def t_menu(g):
-    r = g("run 160").shot("menu").tap("up").tap("right").get("music", "music_on").tap("up").tap("right").get("arcade", "arcade") \
+    r = g("run 160").shot("menu").tap("up").tap("up").tap("right").get("music", "music_on").tap("up").tap("right").get("arcade", "arcade") \
         .tap("up").tap("right", 30).get("old", "old").shot("1984").run()
     assert (r["music"], r["arcade"], r["old"]) == (0, 1, 1)
     # and they're kept
@@ -196,6 +196,12 @@ def t_pause(g):
     r = g.fly().take_off().tap("p").state(PAUSE, 30)("run 20").shot("paused").get("a", "steps", 2)("run 60").get("b", "steps", 2) \
         .tap("p").state(FLY, 30)("run 60").get("c", "steps", 2).tap("p").tap("escape").state(TITLE, 60).run()
     assert r["a"] == r["b"] < r["c"]
+
+
+def t_quit(g):
+    """The last line of the title's menu, and of the pause's, ends the program"""
+    g("run 100").tap("up").shot("title")("press space", "run 60", "expect exit 0").run()
+    g.fly().tap("p").tap("up").shot("pause")("press space", "run 60", "expect exit 0").run()
 
 
 def t_lights(g):
