@@ -11,10 +11,12 @@ Throttle      X more, Z less           right more, left less
 Flip over     period                   Y
 Guns          space                    X, right shoulder
 Bombs         B                        A, left shoulder
-Fly home      H                        B or Select
-Pause         P                        Start
+Fly home      H                        B
+Pause         P, Enter or Esc          Start
+Menus         Enter, Esc               A, B
 1984 or new   G                        (on the menus)
-Leave         QUIT THE GAME, on the title and in the pause
+
+The pause has the way to the title, and the title has QUIT.
 
 Arrow keys are the stick: down is back. STICK UP on the menu says
 what forward does: DIVES, as in a real plane, or CLIMBS.

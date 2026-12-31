@@ -22,7 +22,6 @@ bool arcade, pad_on;
 #define BTN0_R1 0x80
 #define BTN1_L2 0x01
 #define BTN1_R2 0x02
-#define BTN1_SELECT 0x04
 #define BTN1_START 0x08
 #define STICK 56 /* of 127 */
 
@@ -79,7 +78,7 @@ void input_update(void)
         fly |= K_FIRE;
     if (key(KEY_B) || (b0 & (BTN0_A | BTN0_L1)) || (b1 & BTN1_L2))
         fly |= K_BOMB;
-    if (key(KEY_H) || (b0 & BTN0_B) || (b1 & BTN1_SELECT))
+    if (key(KEY_H) || (b0 & BTN0_B))
         fly |= K_HOME;
     stale &= fly;
     fly &= ~stale;

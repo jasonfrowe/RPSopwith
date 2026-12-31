@@ -146,8 +146,8 @@ def t_pad_start(g):
 
 
 def t_pad_home(g):
-    """B flies home, and so does Select"""
-    for button in "b", "select":
+    """B flies home"""
+    for button in "b",:
         g("pad 0 connect western sticks").fly().take_off()("run 100", f"pad 0 press {button}", "run 8", f"pad 0 release {button}")
         g("wait p_going_home 1 20", "wait p_at_home 1 3000", "run 90").shot(button).run()
 
@@ -194,14 +194,16 @@ def t_lose(g):
 
 def t_pause(g):
     r = g.fly().take_off().tap("p").state(PAUSE, 30)("run 20").shot("paused").get("a", "steps", 2)("run 60").get("b", "steps", 2) \
-        .tap("p").state(FLY, 30)("run 60").get("c", "steps", 2).tap("p").tap("escape").state(TITLE, 60).run()
+        .tap("p").state(FLY, 30)("run 60").get("c", "steps", 2).tap("p").tap("escape").state(FLY, 30).tap("escape").tap("up").tap("enter").state(TITLE, 60).run()
     assert r["a"] == r["b"] < r["c"]
 
 
 def t_quit(g):
-    """The last line of the title's menu, and of the pause's, ends the program"""
+    """The last line of the title's menu ends the program; the pause's goes to the title. Start goes on, whatever is chosen, and Select does nothing"""
     g("run 100").tap("up").shot("title")("press space", "run 60", "expect exit 0").run()
-    g.fly().tap("p").tap("up").shot("pause")("press space", "run 60", "expect exit 0").run()
+    b = lambda *names: g(*[x for n in names for x in (f"pad 0 press {n}", "run 4", f"pad 0 release {n}", "run 8")])
+    g("pad 0 connect western sticks").fly(), b("select").state(FLY, 1), b("start").state(PAUSE, 1).shot("resume"), b("b").state(FLY, 1), b("start", "up").shot("pause")
+    b("start").state(FLY, 1), b("start", "up", "a").state(TITLE, 60)("run 60"), b("a").state(FLY, 60), b("start", "up", "a").state(TITLE, 60)("run 60"), b("b").shot("b"), b("a")("run 60", "expect exit 0").run()
 
 
 def t_lights(g):

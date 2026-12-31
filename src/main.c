@@ -93,9 +93,16 @@ enum { M_NOVICE, M_EXPERT, M_COMPUTER, M_LOOK, M_STICK, M_MUSIC, M_QUIT, MENU };
 
 #define TITLE_ROW 14 /* low, so that the war's to be seen */
 
+/* In the pause the lines are these: its first is RESUME, and its last goes to the title */
+#define M_RESUME M_COMPUTER
+
 static const char *option(uint8_t k)
 {
-    static const char *const names[MENU] = {"NOVICE", "EXPERT", "VS COMPUTER", 0, 0, 0, "QUIT THE GAME"};
+    if (state == ST_PAUSE && k == M_RESUME)
+        return "RESUME";
+    if (state == ST_PAUSE && k == M_QUIT)
+        return "TITLE SCREEN";
+    static const char *const names[MENU] = {"NOVICE", "EXPERT", "VS COMPUTER", 0, 0, 0, "QUIT"};
     switch (k) {
     case M_LOOK:
         return old ? "GRAPHICS     1984" : "GRAPHICS      NEW";
@@ -164,6 +171,8 @@ static void to_title(void)
     gfx_logo(true);
     hud_reset();
     enter(ST_TITLE);
+    if (choice == M_QUIT)       /* the pause's last line, too */
+        choice = M_NOVICE;
     page = 0;
     phase = 0;
     title_page();
@@ -256,6 +265,13 @@ static void title(void)
     if (pressed(0xFF)) {
         uint8_t k = menu(0);
         clock_ = 0;
+        if (pressed(IN_BACK)) { /* it only points there: nobody leaves by accident */
+            if (choice != M_QUIT)
+                menu_sound(SFX_MOVE);
+            choice = M_QUIT;
+        } else if (pressed(IN_START) && choice < M_LOOK) {
+            k = choice;
+        }
         if (k == M_QUIT)
             quit();
         if (k != NONE) {
@@ -304,8 +320,7 @@ static void pause_page(void)
     static const uint8_t word[2] = {BIG_PAUSED};
     text_panel(MENU_COL, 8, MENU_W, 9);
     text_big((40 - word[1]) / 2, 8, word[0], word[1]);
-    options(M_LOOK, 11);
-    text_centre(16, C_PANEL << 4 | C_ICE, pad_on ? "START: FLY   B: END" : "P: FLY   ESC: END");
+    options(M_RESUME, 10);
 }
 
 static void flying(uint8_t n)
@@ -318,7 +333,7 @@ static void flying(uint8_t n)
     }
     if (pressed(IN_START) && !ending) {
         enter(ST_PAUSE);
-        choice = M_LOOK;
+        choice = M_RESUME;
         music_pause(true);
         engine_stop();
         sfx_stop(LANE_FALL);
@@ -363,7 +378,7 @@ static void flying(uint8_t n)
         told = false;
     if (!told && !message_left && clock_ > 300 && !level && !crashes && !p_at_home[0] && o_state[0] == FLYING && !p_going_home) {
         told = true;
-        message(C_WHITE, pad_on ? "B OR SELECT: FLY HOME" : "H: FLY HOME", 200);
+        message(C_WHITE, pad_on ? "B: FLY HOME" : "H: FLY HOME", 200);
     }
     if (p_at_home[0] && !p_speed[0] && !message_left && clock_ > 200 && !score)
         message(C_WHITE, pad_on ? (arcade ? "RIGHT: THROTTLE   UP: CLIMB" : "RIGHT: THROTTLE   BACK: CLIMB") : arcade ? "X: THROTTLE   UP: CLIMB" : "X: THROTTLE   COMMA: CLIMB", 200);
@@ -394,23 +409,20 @@ static void flying(uint8_t n)
 
 static void paused(void)
 {
-    if (pressed(IN_BACK)) {
-        music_stop();
-        to_title();
+    if (!pressed(0xFF))
         return;
+    if (pressed(IN_LOOK)) {
+        look();
+        save_store();
     }
-    if (pressed(IN_START) && !(choice >= M_LOOK && pressed(IN_GO))) {
+    uint8_t k = menu(M_RESUME);
+    if (k == M_RESUME || (pressed(IN_START | IN_BACK) && !pressed(IN_GO))) { /* Start goes on, whatever is chosen */
         enter(ST_FLY);
         music_pause(false);
-        return;
-    }
-    if (pressed(0xFF)) {
-        if (pressed(IN_LOOK)) {
-            look();
-            save_store();
-        }
-        if (menu(M_LOOK) == M_QUIT)
-            quit();
+    } else if (k == M_QUIT) {
+        music_stop();
+        to_title();
+    } else {
         pause_page();
     }
 }
