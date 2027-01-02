@@ -16,7 +16,8 @@ Pause         P, Enter or Esc          Start
 Menus         Enter, Esc               A, B
 1984 or new   G                        (on the menus)
 
-The pause has the way to the title, and the title has QUIT.
+The pause has the way to the title. Started from a launcher, the
+title has QUIT, which goes back to it.
 
 Arrow keys are the stick: down is back. STICK UP on the menu says
 what forward does: DIVES, as in a real plane, or CLIMBS.

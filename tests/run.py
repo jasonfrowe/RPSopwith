@@ -117,7 +117,7 @@ def t_demo(g):
 
 
 def t_menu(g):
-    r = g("run 160").shot("menu").tap("up").tap("up").tap("right").get("music", "music_on").tap("up").tap("right").get("arcade", "arcade") \
+    r = g("run 160").shot("menu").tap("up").tap("right").get("music", "music_on").tap("up").tap("right").get("arcade", "arcade") \
         .tap("up").tap("right", 30).get("old", "old").shot("1984").run()
     assert (r["music"], r["arcade"], r["old"]) == (0, 1, 1)
     # and they're kept
@@ -199,11 +199,11 @@ def t_pause(g):
 
 
 def t_quit(g):
-    """The last line of the title's menu ends the program; the pause's goes to the title. Start goes on, whatever is chosen, and Select does nothing"""
-    g("run 100").tap("up").shot("title")("press space", "run 60", "expect exit 0").run()
+    """The last line of the title's menu, there only from a launcher, ends the program; the pause's goes to the title. Start goes on, whatever is chosen, and Select does nothing"""
+    g("run 100").tap("up").tap("escape").shot("alone")("peek choice 5", "poke launched 1").tap("down").shot("title")("press space", "run 60", "expect exit 0").run()
     b = lambda *names: g(*[x for n in names for x in (f"pad 0 press {n}", "run 4", f"pad 0 release {n}", "run 8")])
     g("pad 0 connect western sticks").fly(), b("select").state(FLY, 1), b("start").state(PAUSE, 1).shot("resume"), b("b").state(FLY, 1), b("start", "up").shot("pause")
-    b("start").state(FLY, 1), b("start", "up", "a").state(TITLE, 60)("run 60"), b("a").state(FLY, 60), b("start", "up", "a").state(TITLE, 60)("run 60"), b("b").shot("b"), b("a")("run 60", "expect exit 0").run()
+    b("start").state(FLY, 1), b("start", "up", "a").state(TITLE, 60)("run 60"), b("a").state(FLY, 60), b("start", "up", "a").state(TITLE, 60)("run 60", "poke launched 1"), b("b").shot("b"), b("a")("run 60", "expect exit 0").run()
 
 
 def t_lights(g):

@@ -91,6 +91,9 @@ static void enter(uint8_t s)
 
 enum { M_NOVICE, M_EXPERT, M_COMPUTER, M_LOOK, M_STICK, M_MUSIC, M_QUIT, MENU };
 
+/* QUIT is there only if a launcher started us: without one, exit() stops a MiSTer, a Pocket, RetroArch or a web page for good */
+static bool launched;
+
 #define TITLE_ROW 14 /* low, so that the war's to be seen */
 
 /* In the pause the lines are these: its first is RESUME, and its last goes to the title */
@@ -117,9 +120,11 @@ static const char *option(uint8_t k)
 #define MENU_COL 8 /* the menus' plates */
 #define MENU_W 24
 
+static uint8_t menu_end(void) { return launched || state == ST_PAUSE ? MENU : M_QUIT; }
+
 static void options(uint8_t from, uint8_t row)
 {
-    for (uint8_t k = from; k < MENU; k++, row++) {
+    for (uint8_t k = from; k < menu_end(); k++, row++) {
         bool on = k == choice;
         uint8_t colour = on ? C_PICK << 4 | C_GOLD : C_PANEL << 4 | (k >= M_LOOK ? C_GREY : C_WHITE);
         text(MENU_COL + 1, row, colour, on ? " >                    " : "                      ");
@@ -228,9 +233,9 @@ static uint8_t menu(uint8_t first)
 {
     uint8_t was = choice;
     if (pressed(IN_UP))
-        choice = choice == first ? MENU - 1 : choice - 1;
+        choice = choice == first ? menu_end() - 1 : choice - 1;
     if (pressed(IN_DOWN))
-        choice = choice == MENU - 1 ? first : choice + 1;
+        choice = choice == menu_end() - 1 ? first : choice + 1;
     if (choice != was)
         menu_sound(SFX_MOVE);
     if (choice >= M_LOOK && choice < M_QUIT && pressed(IN_LEFT | IN_RIGHT | IN_GO)) {
@@ -265,7 +270,7 @@ static void title(void)
     if (pressed(0xFF)) {
         uint8_t k = menu(0);
         clock_ = 0;
-        if (pressed(IN_BACK)) { /* it only points there: nobody leaves by accident */
+        if (launched && pressed(IN_BACK)) { /* it only points there: nobody leaves by accident */
             if (choice != M_QUIT)
                 menu_sound(SFX_MOVE);
             choice = M_QUIT;
@@ -493,6 +498,7 @@ static void entry(void)
 
 int main(void)
 {
+    launched = ria_attr_get(RIA_ATTR_LAUNCHER) > 0;
     save_load();
     old = saved.old;
     arcade = saved.arcade;
